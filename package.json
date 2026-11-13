@@ -1,0 +1,48 @@
+{
+  "name": "dsh-plugin-hub",
+  "version": "1.0.0",
+  "description": "自制插件中心 (Plugin Hub): one left-sidebar entry that shows the live status of the locally built DSH plugins (dsh-subagent-serializer / team-delegate / dsh-role-guard / dsh-senior-adviser) — installed version, mount count, dependency contracts, and failure symptoms.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./lib/types/client.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-host-plugin-inventory",
+        "@deepseek-ai/dsh-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "files": [
+    "lib"
+  ],
+  "keywords": [
+    "dsh",
+    "cordis",
+    "plugin",
+    "sidebar",
+    "panel",
+    "hub"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "*"
+  },
+  "engines": {
+    "node": ">=18",
+    "dsh": ">=0.2.1-rc.1"
+  }
+}
