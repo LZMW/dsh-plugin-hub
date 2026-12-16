@@ -133,7 +133,9 @@ Copy-Item dsh-plugin-hub "$env:USERPROFILE\.dsh\profiles\<profile>\node_modules\
 package.json          dsh.client 声明（platform: web + inject）
 lib/index.js          宿主面：Config schema + 五个本地插件的元数据
 lib/client.js         浏览器面：sidebar.panellist 图标 + main 面板 + plugins.item 卡片
+lib/types/*.d.ts      手写类型入口（package.json exports 的 types 目标）
 test/client.test.mjs  客户端面冒烟测试（node --test test/client.test.mjs）
+test/package.test.mjs exports 目标存在性测试
 ```
 
 ## DSH 0.3.0 适配（1.1.0，2026-12-16）
@@ -142,7 +144,14 @@ test/client.test.mjs  客户端面冒烟测试（node --test test/client.test.mj
 - `pluginInventory` 行的 `enabled` 新增取值 `'conditional'`（preset 组合里的 `!!js` 表达式），分类函数显式显示「条件启用」。
 - 清单加入 `dsh-md2img-launcher`（第五个本地插件），并更新为 0.3.0 的契约说明。
 - 所有本地源码路径统一迁到 `D:\dsh-plugins\<name>`。
-- 客户端面冒烟测试 3/3 通过。
+- 客户端面冒烟测试 3/3 通过（1.1.1 起增至 6/6）。
+
+## 维护（1.1.1，2026-12-16）
+
+- 补齐 `lib/types/index.d.ts`、`lib/types/client.d.ts`，修复 `package.json` 的 `exports.types` 指向缺失文件的问题；新增 package exports 目标存在性测试。
+- 设置卡改用 `form.subscribe` + `React.useSyncExternalStore`，点击开关后会随配置快照刷新；主面板同样订阅配置表单，配置变化能即时反映到状态行与显示选项。
+- 实现 Config 的 `order` 字段：按给定插件 id 顺序展示，未列出的插件保持内置顺序排在后面。
+- 单测 6/6 通过（client 5 项 + package metadata 1 项）。
 
 ## 许可
 

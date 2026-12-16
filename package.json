@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-hub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "自制插件中心 (Plugin Hub): one left-sidebar entry that shows the live status of the locally built DSH plugins (dsh-subagent-serializer / team-delegate / dsh-role-guard / dsh-senior-adviser / dsh-md2img-launcher) — mount state, dependency contracts, and failure symptoms.",
   "type": "module",
   "main": "lib/index.js",
@@ -31,7 +31,7 @@
     "lib"
   ],
   "scripts": {
-    "test": "node --test test/client.test.mjs"
+    "test": "node --test test/client.test.mjs test/package.test.mjs"
   },
   "keywords": [
     "dsh",

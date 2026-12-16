@@ -23,7 +23,11 @@ function loadClient() {
     useEffect: () => {},
     useMemo: (factory) => factory(),
     useCallback: (fn) => fn,
-    useRef: (value) => ({ current: value })
+    useRef: (value) => ({ current: value }),
+    useSyncExternalStore: (subscribe, getSnapshot) => {
+      subscribe(() => {})
+      return getSnapshot()
+    }
   }
   const jsxRuntime = {
     jsx: (type, props) => ({ type, props }),
@@ -46,6 +50,18 @@ function loadClient() {
     if (name === 'react/jsx-runtime') return jsxRuntime
     throw new Error('unexpected require: ' + name)
   })
+}
+
+/** Walk a fake jsx tree and collect nodes matching `predicate`. */
+function collectNodes(node, predicate, out = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return out
+  if (Array.isArray(node)) {
+    for (const child of node) collectNodes(child, predicate, out)
+    return out
+  }
+  if (predicate(node)) out.push(node)
+  if (node.props) collectNodes(node.props.children, predicate, out)
+  return out
 }
 
 test('client bundle loads and declares the guarded inject set', () => {
@@ -121,4 +137,104 @@ test('manifest covers all five local plugins and uses the consolidated D: paths'
   }
   assert.ok(source.includes('D:\\\\dsh-plugins\\\\dsh-md2img-launcher'))
   assert.ok(source.includes("stateConditional"))
+})
+
+test('settings card subscribes to the form store and writes through mutate', async () => {
+  const exported = loadClient()
+  const snapshot = { value: { showContracts: true, showSource: true, compact: false }, revision: 4 }
+  let subscriptions = 0
+  const mutations = []
+  const form = {
+    getSnapshot: () => snapshot,
+    subscribe: (listener) => {
+      subscriptions += 1
+      void listener
+      return () => {}
+    },
+    mutate: async (ops, revision) => {
+      mutations.push({ ops, revision })
+      return true
+    }
+  }
+  const registrations = []
+  const ctx = {
+    effect: (fn) => { fn() },
+    locale: { register: () => () => {}, bind: () => (key) => key },
+    configForms: { get: () => form },
+    remote: {},
+    slots: {
+      inject: (_name, factory) => factory(),
+      register: (options, component) => {
+        registrations.push({ options, component })
+        return () => {}
+      }
+    }
+  }
+  exported.apply(ctx)
+  const settings = registrations.find((item) => item.options.name === 'plugins.item')
+  const tree = settings.component({ form, t: (key) => key, view: 'page' })
+  assert.ok(subscriptions > 0, 'settings card must subscribe to form changes')
+  const toggles = collectNodes(
+    tree,
+    (node) => typeof node.type === 'function' && typeof node.props?.onChange === 'function'
+  )
+  assert.equal(toggles.length, 3)
+  const firstToggle = toggles[0].type(toggles[0].props)
+  const inputs = collectNodes(firstToggle, (node) => node.type === 'input')
+  assert.equal(inputs.length, 1)
+  inputs[0].props.onChange({ target: { checked: false } })
+  await Promise.resolve()
+  assert.equal(mutations.length, 1)
+  assert.equal(mutations[0].revision, 4)
+  // The bundle runs in a VM realm, so its objects have a different
+  // Object.prototype; normalize before a structural assertion.
+  assert.deepEqual(JSON.parse(JSON.stringify(mutations[0].ops)), [
+    { op: 'set', path: ['showContracts'], value: false }
+  ])
+})
+
+test('main page follows the config store and honors the order option', () => {
+  const exported = loadClient()
+  const snapshot = {
+    value: { order: ['dsh-md2img-launcher', 'dsh-subagent-serializer'] },
+    revision: 1
+  }
+  let subscriptions = 0
+  const form = {
+    getSnapshot: () => snapshot,
+    subscribe: (listener) => {
+      subscriptions += 1
+      void listener
+      return () => {}
+    },
+    mutate: async () => true
+  }
+  const registrations = []
+  const ctx = {
+    effect: (fn) => { fn() },
+    locale: { register: () => () => {}, bind: () => (key) => key },
+    configForms: { get: () => form },
+    remote: {},
+    slots: {
+      inject: (_name, factory) => factory(),
+      register: (options, component) => {
+        registrations.push({ options, component })
+        return () => {}
+      }
+    }
+  }
+  exported.apply(ctx)
+  const page = registrations.find((item) => item.options.name === 'main')
+  const inject = page.options.inject()
+  const tree = page.component({ ...inject, t: (key) => key, renderSlot: () => null })
+  assert.ok(subscriptions > 0, 'main page must subscribe to the config form')
+  const ids = collectNodes(tree, (node) => node.props?.plugin?.id !== undefined)
+    .map((node) => node.props.plugin.id)
+  assert.deepEqual(ids, [
+    'dsh-md2img-launcher',
+    'dsh-subagent-serializer',
+    'team-delegate',
+    'dsh-role-guard',
+    'dsh-senior-adviser'
+  ])
 })
