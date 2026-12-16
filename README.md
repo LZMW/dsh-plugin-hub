@@ -21,7 +21,7 @@
 | 区域 | 内容 |
 |---|---|
 | 状态行 | 已挂载 / 启动中 / 已失败 / 已禁用 / 未加载 / 未安装，带 diagnostic 原文 |
-| 版本与位置 | 从宿主 plugin metadata 读版本；显示挂载位置（顶层 or 具体 preset） |
+| 版本与位置 | 宿主 plugin metadata 提供版本时显示；显示挂载位置（顶层 or 具体 preset） |
 | 依赖的宿主契约 | 该插件绑定的内部接缝 + 为什么重要 |
 | 失效症状速查 | 现象 → 最可能根因 |
 | 开关 | 顶层插件走宿主 `setPluginEnabled`；preset 内插件走本插件的运行时开关 |
@@ -55,14 +55,14 @@ remote.pluginManager.setPluginEnabled(entryId, enabled)
 
 1. 本插件的 Config 里有一项 `serializerEnabled`（布尔）；
 2. 面板上的复选框写这一项（走设置面板同一套持久化）；
-3. 被控插件在每次工具调用时读一次 `settings.describe().namespaces['plugin-hub'].value.serializerEnabled`，为 `false` 就直接放行。
+3. 被控插件在每次工具调用时读一次 `settings.describe()` 里 `ns: 'plugin-hub'` 的 `value.serializerEnabled`（DSH 0.3.0 的 `describe()` 直接返回数组；旧版包在 `{namespaces}` 里，插件两种形状都认），为 `false` 就直接放行。
 
 好处：**立即生效、不用重启、不写文件**。被控插件那边 fail-open（读不到就按自身配置运行），且**不把 `plugin-hub` 写进它的 `inject`**——本插件缺失不能让它加载失败。
 
 ### 设置卡片
 
-- 设置 → 内置插件 → 「自制插件」：面板自身的显示选项（是否展开契约表、是否显示路径、紧凑模式）
-- 设置 → 内置插件 里**不再有**「上级顾问」标签：它的配置卡已迁到本面板底部（见下）
+- 设置 → （DSH 0.3.0）**插件** 页 → Built-in plugin settings → 「自制插件」：面板自身的显示选项（是否展开契约表、是否显示路径、紧凑模式）。DSH 0.2.x 的 `settings.plugins.tab` 槽在 0.3.0 已移除，卡片改注册到 `plugins.item`
+- 「上级顾问」的配置卡仍在本面板底部（见下），不在设置/插件页
 
 ### 承接其他插件的设置卡
 
@@ -90,6 +90,11 @@ Copy-Item dsh-plugin-hub "$env:USERPROFILE\.dsh\profiles\<profile>\node_modules\
 # 3) 重启 DeepSeek Harness（desktop profile 无 patch 热重载）
 ```
 
+> **本机现状（2026-12-16 起）**：源码唯一存放处为 `D:\dsh-plugins\dsh-plugin-hub`，桌面 profile 的
+> `node_modules\dsh-plugin-hub` 已是指向该目录的 **junction**（不再保留副本）；改完源码重启即可。
+> 新机器可用 `New-Item -ItemType Junction -Path <profile>\node_modules\dsh-plugin-hub -Target D:\dsh-plugins\dsh-plugin-hub`
+> 代替 `Copy-Item`。
+
 重启后左侧栏出现「⧉ 自制插件」入口。
 
 > ⚠️ `package.json` **绝不能带 UTF-8 BOM**：加载器校验声明的 `dsh` 需求时会 JSON 解析失败，整行插件被**静默禁用**，界面无任何报错。PowerShell 5.1 的 `Set-Content -Encoding UTF8` 会写 BOM，用 `[System.IO.File]::WriteAllText($p, $t, (New-Object System.Text.UTF8Encoding($false)))`。
@@ -110,8 +115,8 @@ Copy-Item dsh-plugin-hub "$env:USERPROFILE\.dsh\profiles\<profile>\node_modules\
 
 | 接缝 | 用途 |
 |---|---|
-| `ctx.slots` + `sidebar.panellist` / `main` / `settings.plugins.tab` | 注册入口、面板页、设置卡 |
-| `ctx.remote.pluginInventory.list()` | 实时状态（Loader + preset 行 + 版本元数据） |
+| `ctx.slots` + `sidebar.panellist` / `main` / `plugins.item` | 注册入口、面板页、设置卡（0.3.0 的 `plugins.item`；旧 `settings.plugins.tab` 已移除） |
+| `ctx.remote.pluginInventory.list()` | 实时状态（Loader + preset 行；0.3.0 `enabled` 可为 `'conditional'`，已单独显示） |
 | `ctx.remote.pluginManager.setPluginEnabled()` | 顶层插件的启用/禁用（写 patch 的 `disabled:`） |
 | `ctx.configForms.get('plugin-hub')` | 本插件的配置读写（含运行时开关） |
 | `renderSlot`（slot 组件自动提供的 props） | 渲染其他插件注册进子 slot 的卡片 |
@@ -126,9 +131,18 @@ Copy-Item dsh-plugin-hub "$env:USERPROFILE\.dsh\profiles\<profile>\node_modules\
 
 ```
 package.json          dsh.client 声明（platform: web + inject）
-lib/index.js          宿主面：Config schema + 四个插件的元数据
-lib/client.js         浏览器面：sidebar.panellist 图标 + main 面板 + settings.plugins.tab 卡片
+lib/index.js          宿主面：Config schema + 五个本地插件的元数据
+lib/client.js         浏览器面：sidebar.panellist 图标 + main 面板 + plugins.item 卡片
+test/client.test.mjs  客户端面冒烟测试（node --test test/client.test.mjs）
 ```
+
+## DSH 0.3.0 适配（1.1.0，2026-12-16）
+
+- 设置卡从已移除的 `settings.plugins.tab` 迁到 Plugins 页的 `plugins.item` 列表；卡片按页面传入的 `view` 区分 `summary`（列表描述）与 `page`（完整表单），不再重复渲染控件。
+- `pluginInventory` 行的 `enabled` 新增取值 `'conditional'`（preset 组合里的 `!!js` 表达式），分类函数显式显示「条件启用」。
+- 清单加入 `dsh-md2img-launcher`（第五个本地插件），并更新为 0.3.0 的契约说明。
+- 所有本地源码路径统一迁到 `D:\dsh-plugins\<name>`。
+- 客户端面冒烟测试 3/3 通过。
 
 ## 许可
 

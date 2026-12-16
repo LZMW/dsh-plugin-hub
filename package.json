@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-hub",
-  "version": "1.0.0",
-  "description": "自制插件中心 (Plugin Hub): one left-sidebar entry that shows the live status of the locally built DSH plugins (dsh-subagent-serializer / team-delegate / dsh-role-guard / dsh-senior-adviser) — installed version, mount count, dependency contracts, and failure symptoms.",
+  "version": "1.1.0",
+  "description": "自制插件中心 (Plugin Hub): one left-sidebar entry that shows the live status of the locally built DSH plugins (dsh-subagent-serializer / team-delegate / dsh-role-guard / dsh-senior-adviser / dsh-md2img-launcher) — mount state, dependency contracts, and failure symptoms.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -22,13 +22,17 @@
         "@deepseek-ai/dsh-host-plugin-inventory",
         "@deepseek-ai/dsh-plugin-manager",
         "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
   },
   "files": [
     "lib"
   ],
+  "scripts": {
+    "test": "node --test test/client.test.mjs"
+  },
   "keywords": [
     "dsh",
     "cordis",
@@ -43,6 +47,6 @@
   },
   "engines": {
     "node": ">=18",
-    "dsh": ">=0.2.1-rc.1"
+    "dsh": "^0.3.0-rc.2"
   }
 }
